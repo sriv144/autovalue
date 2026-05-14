@@ -1,0 +1,590 @@
+{
+    "id":  "ai-opportunity-radar-v1",
+    "name":  "AI Opportunity Radar + Outreach Agent v1",
+    "active":  false,
+    "nodes":  [
+                  {
+                      "parameters":  {
+
+                                     },
+                      "id":  "manual-trigger",
+                      "name":  "Manual Trigger",
+                      "type":  "n8n-nodes-base.manualTrigger",
+                      "typeVersion":  1,
+                      "position":  [
+                                       0,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "rule":  {
+                                                      "interval":  [
+                                                                       {
+                                                                           "field":  "days",
+                                                                           "daysInterval":  1,
+                                                                           "triggerAtHour":  9
+                                                                       }
+                                                                   ]
+                                                  }
+                                     },
+                      "id":  "daily-schedule",
+                      "name":  "Daily Schedule Disabled Until Ready",
+                      "type":  "n8n-nodes-base.scheduleTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       0,
+                                       220
+                                   ],
+                      "disabled":  true
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const cities = ($env.TARGET_CITIES || \u0027Miami,Austin,Phoenix\u0027).split(\u0027,\u0027).map(v =\u003e v.trim()).filter(Boolean);\nconst categories = ($env.TARGET_CATEGORIES || \u0027dentist,medical spa,law firm,home services,clinic\u0027).split(\u0027,\u0027).map(v =\u003e v.trim()).filter(Boolean);\nconst rawCountry = ($env.TARGET_COUNTRY || \u0027US\u0027).trim();\nconst countryCode = rawCountry.toLowerCase();\nconst countryName = countryCode === \u0027us\u0027 ? \u0027USA\u0027 : rawCountry;\nconst maxPlaces = Number($env.APIFY_MAX_PLACES_PER_SEARCH || 10);\nconst out = [];\nfor (const city of cities) {\n  for (const category of categories) {\n    out.push({\n      json: {\n        city,\n        category,\n        country: rawCountry,\n        query: category,\n        locationQuery: `${city}, ${countryName}`,\n        apify_body: {\n          searchStringsArray: [category],\n          locationQuery: `${city}, ${countryName}`,\n          maxCrawledPlacesPerSearch: Number.isFinite(maxPlaces) ? maxPlaces : 10,\n          language: \u0027en\u0027,\n          countryCode,\n          includeWebResults: false,\n          scrapeContacts: false,\n          scrapeDirectories: false,\n          scrapeImageAuthors: false,\n          scrapePlaceDetailPage: false,\n          scrapeReviewsPersonalData: false,\n          scrapeTableReservationProvider: false,\n          maximumLeadsEnrichmentRecords: 0,\n          skipClosedPlaces: false,\n          verifyLeadsEnrichmentEmails: false\n        }\n      }\n    });\n  }\n}\nreturn out;"
+                                     },
+                      "id":  "build-searches",
+                      "name":  "Build Market Searches",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       240,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{\u0027https://api.apify.com/v2/actor-tasks/\u0027 + encodeURIComponent($env.APIFY_GOOGLE_MAPS_TASK_ID) + \u0027/run-sync-get-dataset-items?token=\u0027 + encodeURIComponent($env.APIFY_API_TOKEN)}}",
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{JSON.stringify($json.apify_body)}}",
+                                         "options":  {
+                                                         "timeout":  300000
+                                                     }
+                                     },
+                      "id":  "apify-discovery",
+                      "name":  "Apify Business Discovery",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       500,
+                                       0
+                                   ],
+                      "notes":  "Set APIFY_GOOGLE_MAPS_TASK_ID to an Apify actor task that accepts Google Maps-style search input. Adjust this node if your Apify task uses a different input shape."
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const normalized = [];\nfor (const item of items) {\n  const payload = Array.isArray(item.json) ? item.json : (item.json.items || item.json.data || [item.json]);\n  for (const row of payload) {\n    const name = row.title || row.name || row.businessName;\n    if (!name) continue;\n    const website = row.website || row.url || row.websiteUrl || \u0027\u0027;\n    const sourceKey = row.placeId || row.cid || row.id || `${name}|${website}|${row.address || \u0027\u0027}`;\n    normalized.push({\n      json: {\n        source: \u0027apify\u0027,\n        source_key: String(sourceKey),\n        business_name: name,\n        category: row.categoryName || row.category || row.categories?.[0] || \u0027\u0027,\n        city: row.city || row.location?.city || \u0027\u0027,\n        region: row.state || row.region || row.location?.state || \u0027\u0027,\n        country: row.countryCode || row.country || \u0027\u0027,\n        website_url: website,\n        public_email: row.email || row.emails?.[0] || \u0027\u0027,\n        phone: row.phone || row.phoneNumber || \u0027\u0027,\n        address: row.address || row.street || \u0027\u0027,\n        rating: row.totalScore || row.rating || null,\n        review_count: row.reviewsCount || row.reviewCount || null,\n        raw_profile: row\n      }\n    });\n  }\n}\nconst seen = new Set();\nreturn normalized.filter(item =\u003e {\n  const key = item.json.source_key;\n  if (seen.has(key)) return false;\n  seen.add(key);\n  return true;\n});"
+                                     },
+                      "id":  "normalize-businesses",
+                      "name":  "Normalize Businesses",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       760,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "function q(value) {\n  if (value === null || value === undefined || value === \u0027\u0027) return \u0027NULL\u0027;\n  return `\u0027${String(value).replace(/\u0027/g, \"\u0027\u0027\")}\u0027`;\n}\nfunction jsonb(value) {\n  return `${q(JSON.stringify(value ?? {}))}::jsonb`;\n}\nconst j = $json;\nconst rating = j.rating === null || j.rating === undefined || j.rating === \u0027\u0027 ? \u0027NULL\u0027 : Number(j.rating);\nconst reviewCount = j.review_count === null || j.review_count === undefined || j.review_count === \u0027\u0027 ? \u0027NULL\u0027 : parseInt(j.review_count, 10);\nconst sql = `INSERT INTO prospects (source, source_key, business_name, category, city, region, country, website_url, public_email, phone, address, rating, review_count, raw_profile, status)\nVALUES (${q(j.source)}, ${q(j.source_key)}, ${q(j.business_name)}, ${q(j.category)}, ${q(j.city)}, ${q(j.region)}, ${q(j.country)}, ${q(j.website_url)}, ${q(j.public_email)}, ${q(j.phone)}, ${q(j.address)}, ${Number.isFinite(rating) ? rating : \u0027NULL\u0027}, ${Number.isFinite(reviewCount) ? reviewCount : \u0027NULL\u0027}, ${jsonb(j.raw_profile)}, \u0027discovered\u0027)\nON CONFLICT (source, source_key) DO UPDATE SET\n  business_name = EXCLUDED.business_name,\n  category = EXCLUDED.category,\n  city = EXCLUDED.city,\n  region = EXCLUDED.region,\n  country = EXCLUDED.country,\n  website_url = EXCLUDED.website_url,\n  public_email = EXCLUDED.public_email,\n  phone = EXCLUDED.phone,\n  address = EXCLUDED.address,\n  rating = EXCLUDED.rating,\n  review_count = EXCLUDED.review_count,\n  raw_profile = EXCLUDED.raw_profile\nRETURNING *;`;\nreturn [{ json: { ...j, sql } }];"
+                                     },
+                      "id":  "build-prospect-upsert-sql",
+                      "name":  "Build Prospect Upsert SQL",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1020,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "={{$json.sql}}"
+                                     },
+                      "id":  "upsert-prospect",
+                      "name":  "Upsert Prospect",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.5,
+                      "position":  [
+                                       1280,
+                                       0
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "kxS3v8rpMk51ciRY",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "url":  "={{$json.website_url}}",
+                                         "options":  {
+                                                         "allowUnauthorizedCerts":  true,
+                                                         "timeout":  20000,
+                                                         "response":  {
+                                                                          "response":  {
+                                                                                           "responseFormat":  "text"
+                                                                                       }
+                                                                      }
+                                                     }
+                                     },
+                      "id":  "fetch-website",
+                      "name":  "Fetch Website",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1540,
+                                       0
+                                   ],
+                      "continueOnFail":  true
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const system = \u0027You are an AI automation consultant. Follow the audit and outreach schema exactly. Return only valid JSON.\u0027;\nconst prospectRow = $node[\u0027Upsert Prospect\u0027].json;\nconst profile = {\n  business_name: prospectRow.business_name,\n  category: prospectRow.category,\n  city: prospectRow.city,\n  region: prospectRow.region,\n  country: prospectRow.country,\n  website_url: prospectRow.website_url,\n  public_email: prospectRow.public_email,\n  phone: prospectRow.phone,\n  address: prospectRow.address,\n  rating: prospectRow.rating,\n  review_count: prospectRow.review_count,\n  google_categories: prospectRow.raw_profile?.categories || [],\n  opening_hours: prospectRow.raw_profile?.openingHours || [],\n  planning: prospectRow.raw_profile?.additionalInfo?.Planning || [],\n  offerings: prospectRow.raw_profile?.additionalInfo?.Offerings || [],\n  service_options: prospectRow.raw_profile?.additionalInfo?.[\u0027Service options\u0027] || []\n};\nconst html = String($json.body || $json.data || \u0027\u0027);\nconst title = html.match(/\u003ctitle[^\u003e]*\u003e([\\s\\S]*?)\u003c\\/title\u003e/i)?.[1]?.replace(/\\s+/g, \u0027 \u0027).trim() || \u0027\u0027;\nconst metaDescription = html.match(/\u003cmeta[^\u003e]+name=[\"\u0027]description[\"\u0027][^\u003e]+content=[\"\u0027]([^\"\u0027]+)/i)?.[1] || \u0027\u0027;\nconst visibleText = html\n  .replace(/\u003cscript[\\s\\S]*?\u003c\\/script\u003e/gi, \u0027 \u0027)\n  .replace(/\u003cstyle[\\s\\S]*?\u003c\\/style\u003e/gi, \u0027 \u0027)\n  .replace(/\u003c[^\u003e]+\u003e/g, \u0027 \u0027)\n  .replace(/\\s+/g, \u0027 \u0027)\n  .trim()\n  .slice(0, 2500);\nconst research = { title, metaDescription, visibleText };\nconst prompt = `Business profile:\\n${JSON.stringify(profile, null, 2)}\\n\\nWebsite research summary:\\n${JSON.stringify(research, null, 2)}\\n\\nUse these rules:\\n- Score automation fit, budget likelihood, urgency, personalization, and confidence from 0-100.\\n- Reject weak prospects by setting accept false.\\n- Create five practical automation ideas when accepted.\\n- Create a 90-140 word personalized email draft.\\n- Do not invent facts.\\n\\nReturn strict JSON with: accept, automation_score, budget_score, urgency_score, personalization_score, confidence_score, recommended_offer, pain_points, automation_ideas, evidence, audit_markdown, email_subject, email_body.`;\nconst ai_body = {\n  model: $env.NVIDIA_MODEL || \u0027nvidia/llama-3.3-nemotron-super-49b-v1.5\u0027,\n  temperature: 0.2,\n  max_tokens: 2200,\n  response_format: { type: \u0027json_object\u0027 },\n  messages: [\n    { role: \u0027system\u0027, content: system },\n    { role: \u0027user\u0027, content: prompt }\n  ]\n};\nreturn [{ json: { prospect: prospectRow, prompt, ai_body } }];"
+                                     },
+                      "id":  "build-ai-prompt",
+                      "name":  "Build AI Prompt",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1800,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{($env.NVIDIA_BASE_URL || \u0027https://integrate.api.nvidia.com/v1\u0027).replace(/\\/$/, \u0027\u0027) + \u0027/chat/completions\u0027}}",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "Authorization",
+                                                                                         "value":  "=Bearer {{$env.NVIDIA_API_KEY}}"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{JSON.stringify($json.ai_body)}}",
+                                         "options":  {
+                                                         "timeout":  300000
+                                                     }
+                                     },
+                      "id":  "ai-audit",
+                      "name":  "AI Audit and Outreach Draft",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       2060,
+                                       0
+                                   ],
+                      "notes":  "This node calls NVIDIA NIM/Nemotron through NVIDIA\u0027s OpenAI-compatible chat completions API."
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const prospect = $node[\u0027Build AI Prompt\u0027].json.prospect;\nlet content = $json.choices?.[0]?.message?.content || $json.content || $json.body || \u0027{}\u0027;\nlet parsed;\ntry {\n  parsed = typeof content === \u0027string\u0027 ? JSON.parse(content) : content;\n} catch (error) {\n  parsed = { accept: false, parse_error: error.message, raw: content };\n}\nconst accept = Boolean(parsed.accept) \u0026\u0026 Number(parsed.confidence_score || 0) \u003e= 55;\nreturn [{ json: { prospect, audit: parsed, accept } }];"
+                                     },
+                      "id":  "parse-ai",
+                      "name":  "Parse AI JSON",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2320,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "accepted",
+                                                                                   "leftValue":  "={{$json.accept}}",
+                                                                                   "rightValue":  true,
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "equals"
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        }
+                                     },
+                      "id":  "accepted-filter",
+                      "name":  "Accepted?",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2580,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "function q(value) {\n  if (value === null || value === undefined || value === \u0027\u0027) return \u0027NULL\u0027;\n  return `\u0027${String(value).replace(/\u0027/g, \"\u0027\u0027\")}\u0027`;\n}\nfunction jsonb(value) {\n  return `${q(JSON.stringify(value ?? []))}::jsonb`;\n}\nconst prospect = $json.prospect;\nconst audit = $json.audit;\nconst n = value =\u003e Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Math.round(Number(value)))) : 0;\nconst sql = `INSERT INTO opportunity_audits (prospect_id, automation_score, budget_score, urgency_score, personalization_score, confidence_score, recommended_offer, audit_markdown, pain_points, automation_ideas, evidence, model_name)\nVALUES (${q(prospect.id)}, ${n(audit.automation_score)}, ${n(audit.budget_score)}, ${n(audit.urgency_score)}, ${n(audit.personalization_score)}, ${n(audit.confidence_score)}, ${q(audit.recommended_offer)}, ${q(audit.audit_markdown)}, ${jsonb(audit.pain_points)}, ${jsonb(audit.automation_ideas)}, ${jsonb(audit.evidence)}, ${q($env.NVIDIA_MODEL)})\nRETURNING *;`;\nreturn [{ json: { prospect, audit, sql } }];"
+                                     },
+                      "id":  "build-audit-sql",
+                      "name":  "Build Audit SQL",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2840,
+                                       -120
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "={{$json.sql}}"
+                                     },
+                      "id":  "store-audit",
+                      "name":  "Store Audit",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.5,
+                      "position":  [
+                                       3100,
+                                       -120
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "kxS3v8rpMk51ciRY",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "function q(value) {\n  if (value === null || value === undefined || value === \u0027\u0027) return \u0027NULL\u0027;\n  return `\u0027${String(value).replace(/\u0027/g, \"\u0027\u0027\")}\u0027`;\n}\nconst prospect = $node[\u0027Build Audit SQL\u0027].json.prospect;\nconst audit = $node[\u0027Build Audit SQL\u0027].json.audit;\nconst storedAudit = $json;\nconst sql = `INSERT INTO outreach_drafts (prospect_id, audit_id, subject, body, status)\nVALUES (${q(prospect.id)}, ${q(storedAudit.id)}, ${q(audit.email_subject)}, ${q(audit.email_body)}, \u0027draft\u0027)\nRETURNING *;`;\nreturn [{ json: { prospect, audit, stored_audit: storedAudit, sql } }];"
+                                     },
+                      "id":  "build-outreach-sql",
+                      "name":  "Build Outreach SQL",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       3360,
+                                       -120
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "={{$json.sql}}"
+                                     },
+                      "id":  "store-draft",
+                      "name":  "Store Outreach Draft",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.5,
+                      "position":  [
+                                       3620,
+                                       -120
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "kxS3v8rpMk51ciRY",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "=UPDATE prospects SET status = \u0027rejected\u0027 WHERE id = \u0027{{$json.prospect.id}}\u0027 RETURNING *;"
+                                     },
+                      "id":  "mark-rejected",
+                      "name":  "Mark Rejected",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.5,
+                      "position":  [
+                                       2840,
+                                       160
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "kxS3v8rpMk51ciRY",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "=UPDATE prospects SET status = \u0027draft_ready\u0027 WHERE id = \u0027{{$node[\u0027Build Outreach SQL\u0027].json.prospect.id}}\u0027 RETURNING *;"
+                                     },
+                      "id":  "mark-ready",
+                      "name":  "Mark Draft Ready",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.5,
+                      "position":  [
+                                       4400,
+                                       -120
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "kxS3v8rpMk51ciRY",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "function escapeHtml(value) {\n  return String(value ?? \"\")\n    .replaceAll(\"\u0026\", \"\u0026amp;\")\n    .replaceAll(\"\u003c\", \"\u0026lt;\")\n    .replaceAll(\"\u003e\", \"\u0026gt;\")\n    .replaceAll(\u0027\"\u0027, \"\u0026quot;\")\n    .replaceAll(\"\u0027\", \"\u0026#039;\");\n}\n\nfunction slugify(value) {\n  return String(value || \"pitch\")\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, \"-\")\n    .replace(/^-+|-+$/g, \"\")\n    .slice(0, 80) || \"pitch\";\n}\n\nfunction asArray(value) {\n  return Array.isArray(value) ? value : [];\n}\n\nfunction money(value) {\n  return Math.round(value).toLocaleString(\"en-US\", {\n    style: \"currency\",\n    currency: \"USD\",\n    maximumFractionDigits: 0,\n  });\n}\n\nfunction number(value) {\n  return Math.round(value).toLocaleString(\"en-US\");\n}\n\nfunction buildImpactModel(prospect) {\n  const reviews = Number(prospect.review_count || 0);\n  const monthlyInquiries = reviews \u003e= 500 ? 80 : reviews \u003e= 200 ? 55 : reviews \u003e= 50 ? 35 : 20;\n  const firstYearPatientValue = 750;\n  const missedResponseRate = 0.15;\n  const recoveredLeadRate = 0.35;\n  const bookingRate = 0.65;\n  const adminInteractionsPerDay = reviews \u003e= 500 ? 22 : reviews \u003e= 200 ? 16 : 10;\n  const minutesSavedPerInteraction = 4;\n  const workingDays = 22;\n  const loadedHourlyCost = 28;\n  const reviewConversionLift = 0.02;\n  const reviewInfluencedInquiries = Math.max(15, monthlyInquiries * 0.4);\n\n  const recoveredBookings = monthlyInquiries * missedResponseRate * recoveredLeadRate * bookingRate;\n  const recoveredRevenue = recoveredBookings * firstYearPatientValue;\n  const adminHoursSaved = adminInteractionsPerDay * minutesSavedPerInteraction * workingDays / 60;\n  const adminSavings = adminHoursSaved * loadedHourlyCost;\n  const reviewLiftRevenue = reviewInfluencedInquiries * reviewConversionLift * bookingRate * firstYearPatientValue;\n  const monthlyImpact = recoveredRevenue + adminSavings + reviewLiftRevenue;\n\n  return {\n    monthlyInquiries,\n    firstYearPatientValue,\n    missedResponseRate,\n    recoveredLeadRate,\n    bookingRate,\n    recoveredBookings,\n    recoveredRevenue,\n    adminInteractionsPerDay,\n    minutesSavedPerInteraction,\n    workingDays,\n    loadedHourlyCost,\n    adminHoursSaved,\n    adminSavings,\n    reviewInfluencedInquiries,\n    reviewConversionLift,\n    reviewLiftRevenue,\n    monthlyImpact,\n    annualImpact: monthlyImpact * 12,\n  };\n}\n\nfunction ideaTitle(value) {\n  if (typeof value === \"string\") return value;\n  return value?.idea || value?.point || \"Operational improvement\";\n}\n\nfunction ideaImpact(value) {\n  if (typeof value === \"string\") return \"\";\n  return value?.impact || value?.evidence || \"\";\n}\n\nfunction buildCaseStudyPage({ prospect, audit, draft }) {\n  const slug = `${slugify(prospect.business_name)}-${String(prospect.id).slice(0, 8)}`;\n  const pageUrl = `http://127.0.0.1:8080/p/${slug}`;\n  const model = buildImpactModel(prospect);\n  const ideas = asArray(audit.automation_ideas).slice(0, 5);\n  const painPoints = asArray(audit.pain_points).slice(0, 5);\n  const evidence = asArray(audit.evidence).slice(0, 5);\n  const title = `${prospect.business_name} business case study`;\n  const summary = `A case-study style operating plan for ${prospect.business_name}: reduce lead leakage, tighten patient follow-up, and create an estimated ${money(model.monthlyImpact)} monthly impact under conservative assumptions.`;\n\n  const recommendationCards = [\n    {\n      title: \"1. Missed-call and form-response rescue\",\n      body: \"Every new patient inquiry should receive an instant SMS/email acknowledgement, a booking link, and a fallback handoff to the front desk.\",\n      math: `${number(model.monthlyInquiries)} inquiries/mo x ${(model.missedResponseRate * 100).toFixed(0)}% leakage x ${(model.recoveredLeadRate * 100).toFixed(0)}% recovered x ${(model.bookingRate * 100).toFixed(0)}% booking x ${money(model.firstYearPatientValue)} = ${money(model.recoveredRevenue)}/mo`,\n    },\n    {\n      title: \"2. Patient intake and insurance pre-check workflow\",\n      body: \"Move repetitive intake, insurance, consent, and reminder steps before the visit so staff spend less time chasing incomplete details.\",\n      math: `${model.adminInteractionsPerDay} interactions/day x ${model.minutesSavedPerInteraction} min saved x ${model.workingDays} days / 60 x ${money(model.loadedHourlyCost)}/hr = ${money(model.adminSavings)}/mo`,\n    },\n    {\n      title: \"3. Review and referral flywheel\",\n      body: \"Trigger review requests after successful visits, route unhappy patients privately, and turn strong reviews into localized landing-page proof.\",\n      math: `${number(model.reviewInfluencedInquiries)} review-influenced inquiries/mo x ${(model.reviewConversionLift * 100).toFixed(0)}% lift x ${(model.bookingRate * 100).toFixed(0)}% booking x ${money(model.firstYearPatientValue)} = ${money(model.reviewLiftRevenue)}/mo`,\n    },\n  ];\n\n  const ideaList = ideas.map((item) =\u003e `\n    \u003cli\u003e\n      \u003cstrong\u003e${escapeHtml(ideaTitle(item))}\u003c/strong\u003e\n      ${ideaImpact(item) ? `\u003cp\u003e${escapeHtml(ideaImpact(item))}\u003c/p\u003e` : \"\"}\n    \u003c/li\u003e`).join(\"\");\n\n  const painList = painPoints.map((item) =\u003e `\u003cli\u003e${escapeHtml(ideaTitle(item))}\u003c/li\u003e`).join(\"\");\n  const evidenceList = evidence.map((item) =\u003e `\u003cli\u003e${escapeHtml(ideaImpact(item) || ideaTitle(item))}\u003c/li\u003e`).join(\"\");\n\n  const recCards = recommendationCards.map((item) =\u003e `\n    \u003carticle class=\"rec\"\u003e\n      \u003ch3\u003e${escapeHtml(item.title)}\u003c/h3\u003e\n      \u003cp\u003e${escapeHtml(item.body)}\u003c/p\u003e\n      \u003cdiv class=\"formula\"\u003e${escapeHtml(item.math)}\u003c/div\u003e\n    \u003c/article\u003e`).join(\"\");\n\n  const html = `\u003c!doctype html\u003e\n\u003chtml lang=\"en\"\u003e\n\u003chead\u003e\n  \u003cmeta charset=\"utf-8\"\u003e\n  \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\"\u003e\n  \u003ctitle\u003e${escapeHtml(title)}\u003c/title\u003e\n  \u003cstyle\u003e\n    :root { --ink:#111714; --muted:#5c665f; --line:#dfe6df; --paper:#fbfcfa; --soft:#f3f7f2; --green:#0f6d52; --gold:#a96b11; --charcoal:#13231c; }\n    * { box-sizing:border-box; }\n    body { margin:0; font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Arial, sans-serif; color:var(--ink); background:var(--paper); }\n    .wrap { width:min(1120px, calc(100% - 32px)); margin:0 auto; }\n    header { border-bottom:1px solid var(--line); background:rgba(251,252,250,.94); position:sticky; top:0; backdrop-filter:blur(12px); z-index:2; }\n    nav { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:16px; }\n    .brand { font-weight:780; letter-spacing:0; }\n    .pill { border:1px solid var(--line); border-radius:999px; padding:8px 12px; color:var(--muted); font-size:14px; }\n    main { padding:46px 0 72px; }\n    .eyebrow { color:var(--gold); font-weight:760; text-transform:uppercase; font-size:13px; letter-spacing:.08em; margin-bottom:14px; }\n    h1 { font-size:clamp(38px, 6vw, 76px); line-height:.96; margin:0 0 22px; letter-spacing:0; max-width:980px; }\n    h2 { font-size:30px; line-height:1.08; margin:0 0 18px; letter-spacing:0; }\n    h3 { font-size:18px; margin:0 0 10px; letter-spacing:0; }\n    p { color:var(--muted); line-height:1.65; }\n    .lead { font-size:20px; color:#334038; max-width:790px; margin:0 0 28px; }\n    .grid { display:grid; grid-template-columns:1.05fr .95fr; gap:28px; align-items:start; }\n    .band { padding:30px 0; border-top:1px solid var(--line); }\n    .panel, .rec { background:white; border:1px solid var(--line); border-radius:8px; padding:24px; }\n    .snapshot { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:22px; }\n    .stat { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:16px; }\n    .stat span { display:block; color:var(--muted); font-size:13px; }\n    .stat strong { display:block; font-size:26px; margin-top:4px; color:var(--green); }\n    .narrative { background:var(--charcoal); color:white; border-radius:8px; padding:30px; }\n    .narrative p { color:#d8e4dc; }\n    .list { list-style:none; margin:0; padding:0; }\n    .list li { padding:14px 0; border-bottom:1px solid var(--line); }\n    .list li:last-child { border-bottom:0; }\n    .formula { margin-top:14px; padding:14px; border-radius:8px; background:#f7faf7; color:#26322a; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:13px; line-height:1.5; }\n    .rec-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }\n    .big-number { font-size:44px; line-height:1; color:var(--green); font-weight:820; margin:10px 0; }\n    .email { white-space:pre-wrap; background:#f7faf7; border:1px solid var(--line); border-radius:8px; padding:18px; color:#243126; }\n    footer { padding:28px 0 44px; color:var(--muted); border-top:1px solid var(--line); }\n    @media (max-width: 920px) { .grid,.rec-grid,.snapshot { grid-template-columns:1fr; } main { padding-top:32px; } }\n  \u003c/style\u003e\n\u003c/head\u003e\n\u003cbody\u003e\n  \u003cheader\u003e\u003cnav class=\"wrap\"\u003e\u003cdiv class=\"brand\"\u003eAutovalue Case Study\u003c/div\u003e\u003cdiv class=\"pill\"\u003ePrepared for ${escapeHtml(prospect.business_name)}\u003c/div\u003e\u003c/nav\u003e\u003c/header\u003e\n  \u003cmain\u003e\n    \u003csection class=\"wrap\"\u003e\n      \u003cdiv class=\"eyebrow\"\u003eBusiness case study\u003c/div\u003e\n      \u003ch1\u003eHow ${escapeHtml(prospect.business_name)} can convert local trust into a smoother patient-growth engine.\u003c/h1\u003e\n      \u003cp class=\"lead\"\u003eThis is not an AI feature pitch. It is an operating case: where demand enters the business, where friction likely appears, and which systems can turn the same demand into more booked visits with less front-desk drag.\u003c/p\u003e\n      \u003cdiv class=\"snapshot\"\u003e\n        \u003cdiv class=\"stat\"\u003e\u003cspan\u003eLocal proof\u003c/span\u003e\u003cstrong\u003e${escapeHtml(prospect.rating)} stars\u003c/strong\u003e\u003c/div\u003e\n        \u003cdiv class=\"stat\"\u003e\u003cspan\u003eReview base\u003c/span\u003e\u003cstrong\u003e${number(prospect.review_count || 0)}\u003c/strong\u003e\u003c/div\u003e\n        \u003cdiv class=\"stat\"\u003e\u003cspan\u003eModeled impact\u003c/span\u003e\u003cstrong\u003e${money(model.monthlyImpact)}/mo\u003c/strong\u003e\u003c/div\u003e\n      \u003c/div\u003e\n    \u003c/section\u003e\n    \u003csection class=\"band\"\u003e\u003cdiv class=\"wrap grid\"\u003e\n      \u003cdiv class=\"panel\"\u003e\n        \u003ch2\u003eThe business in one page\u003c/h2\u003e\n        \u003cp\u003e\u003cstrong\u003e${escapeHtml(prospect.business_name)}\u003c/strong\u003e is a ${escapeHtml(prospect.category)} in ${escapeHtml(prospect.city)}, ${escapeHtml(prospect.region)}. Its public profile suggests the business already has trust: ${number(prospect.review_count || 0)} reviews and a ${escapeHtml(prospect.rating)} rating.\u003c/p\u003e\n        \u003cp\u003eThe next growth constraint is probably not awareness alone. For a service business, the constraint is usually operational conversion: how fast an inquiry becomes a scheduled visit, how cleanly intake is completed, and how reliably happy patients become reviews and referrals.\u003c/p\u003e\n      \u003c/div\u003e\n      \u003cdiv class=\"narrative\"\u003e\n        \u003ch2\u003eThe core thesis\u003c/h2\u003e\n        \u003cp\u003eWhen a dental practice has strong local proof, every missed call, slow form reply, incomplete intake form, and forgotten follow-up is not an admin inconvenience. It is revenue leakage from demand the business already earned.\u003c/p\u003e\n      \u003c/div\u003e\n    \u003c/div\u003e\u003c/section\u003e\n    \u003csection class=\"band\"\u003e\u003cdiv class=\"wrap\"\u003e\n      \u003ch2\u003eRecommended operating moves\u003c/h2\u003e\n      \u003cdiv class=\"rec-grid\"\u003e${recCards}\u003c/div\u003e\n    \u003c/div\u003e\u003c/section\u003e\n    \u003csection class=\"band\"\u003e\u003cdiv class=\"wrap grid\"\u003e\n      \u003cdiv class=\"panel\"\u003e\n        \u003ch2\u003eWhat to build first\u003c/h2\u003e\n        \u003cul class=\"list\"\u003e${ideaList}\u003c/ul\u003e\n      \u003c/div\u003e\n      \u003cdiv class=\"panel\"\u003e\n        \u003ch2\u003eSignals behind the recommendation\u003c/h2\u003e\n        \u003cul class=\"list\"\u003e${evidenceList || painList}\u003c/ul\u003e\n      \u003c/div\u003e\n    \u003c/div\u003e\u003c/section\u003e\n    \u003csection class=\"band\"\u003e\u003cdiv class=\"wrap grid\"\u003e\n      \u003cdiv class=\"panel\"\u003e\n        \u003ch2\u003eConservative impact model\u003c/h2\u003e\n        \u003cp\u003eThe model below uses transparent assumptions. Replace them with the practice\u0027s real numbers during discovery.\u003c/p\u003e\n        \u003cdiv class=\"big-number\"\u003e${money(model.monthlyImpact)}/mo\u003c/div\u003e\n        \u003cp\u003eEstimated monthly impact, or about \u003cstrong\u003e${money(model.annualImpact)}/yr\u003c/strong\u003e, from recovered leads, reduced admin time, and a small conversion lift from review/referral operations.\u003c/p\u003e\n      \u003c/div\u003e\n      \u003cdiv class=\"panel\"\u003e\n        \u003ch2\u003eAssumptions\u003c/h2\u003e\n        \u003cul class=\"list\"\u003e\n          \u003cli\u003e${number(model.monthlyInquiries)} monthly patient inquiries\u003c/li\u003e\n          \u003cli\u003e${money(model.firstYearPatientValue)} first-year value per new patient\u003c/li\u003e\n          \u003cli\u003e${(model.missedResponseRate * 100).toFixed(0)}% of inquiries are vulnerable to slow response leakage\u003c/li\u003e\n          \u003cli\u003e${money(model.loadedHourlyCost)}/hour loaded front-desk cost\u003c/li\u003e\n        \u003c/ul\u003e\n      \u003c/div\u003e\n    \u003c/div\u003e\u003c/section\u003e\n    \u003csection class=\"band\"\u003e\u003cdiv class=\"wrap\"\u003e\u003cdiv class=\"panel\"\u003e\u003ch2\u003eDraft outreach angle\u003c/h2\u003e\u003cdiv class=\"email\"\u003eSubject: ${escapeHtml(draft.subject)}\\n\\n${escapeHtml(draft.body)}\u003c/div\u003e\u003c/div\u003e\u003c/div\u003e\u003c/section\u003e\n  \u003c/main\u003e\n  \u003cfooter\u003e\u003cdiv class=\"wrap\"\u003eGenerated by Autovalue. Treat the math as a discovery model, not a final guarantee. Page URL: ${escapeHtml(pageUrl)}\u003c/div\u003e\u003c/footer\u003e\n\u003c/body\u003e\n\u003c/html\u003e`;\n\n  return { slug, pageUrl, title, summary, html };\n}\n\n\n\n\nconst draft = $json;\nconst source = $node[\u0027Build Outreach SQL\u0027].json;\nconst page = buildCaseStudyPage({ prospect: source.prospect, audit: source.audit, draft });\nfunction q(value) {\n  if (value === null || value === undefined || value === \u0027\u0027) return \u0027NULL\u0027;\n  return `\u0027${String(value).replace(/\u0027/g, \"\u0027\u0027\")}\u0027`;\n}\nconst sql = `INSERT INTO pitch_pages (prospect_id, audit_id, outreach_draft_id, slug, title, summary, html)\nVALUES (${q(source.prospect.id)}, ${q(source.stored_audit.id)}, ${q(draft.id)}, ${q(page.slug)}, ${q(page.title)}, ${q(page.summary)}, ${q(page.html)})\nON CONFLICT (slug) DO UPDATE SET\n  audit_id = EXCLUDED.audit_id,\n  outreach_draft_id = EXCLUDED.outreach_draft_id,\n  title = EXCLUDED.title,\n  summary = EXCLUDED.summary,\n  html = EXCLUDED.html\nRETURNING *, ${q(page.pageUrl)} AS page_url;`;\nreturn [{ json: { prospect: source.prospect, audit: source.audit, draft, slug: page.slug, page_url: page.pageUrl, sql } }];"
+                                     },
+                      "id":  "build-pitch-page",
+                      "name":  "Build Pitch Page",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       3880,
+                                       -120
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "={{$json.sql}}"
+                                     },
+                      "id":  "store-pitch-page",
+                      "name":  "Store Pitch Page",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.5,
+                      "position":  [
+                                       4140,
+                                       -120
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "kxS3v8rpMk51ciRY",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  }
+              ],
+    "connections":  {
+                        "Manual Trigger":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Build Market Searches",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Daily Schedule Disabled Until Ready":  {
+                                                                    "main":  [
+                                                                                 [
+                                                                                     {
+                                                                                         "node":  "Build Market Searches",
+                                                                                         "type":  "main",
+                                                                                         "index":  0
+                                                                                     }
+                                                                                 ]
+                                                                             ]
+                                                                },
+                        "Build Market Searches":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Apify Business Discovery",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  },
+                        "Apify Business Discovery":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Normalize Businesses",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Normalize Businesses":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Build Prospect Upsert SQL",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Build Prospect Upsert SQL":  {
+                                                          "main":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "Upsert Prospect",
+                                                                               "type":  "main",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                                      },
+                        "Upsert Prospect":  {
+                                                "main":  [
+                                                             [
+                                                                 {
+                                                                     "node":  "Fetch Website",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ]
+                                                         ]
+                                            },
+                        "Fetch Website":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Build AI Prompt",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "Build AI Prompt":  {
+                                                "main":  [
+                                                             [
+                                                                 {
+                                                                     "node":  "AI Audit and Outreach Draft",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ]
+                                                         ]
+                                            },
+                        "AI Audit and Outreach Draft":  {
+                                                            "main":  [
+                                                                         [
+                                                                             {
+                                                                                 "node":  "Parse AI JSON",
+                                                                                 "type":  "main",
+                                                                                 "index":  0
+                                                                             }
+                                                                         ]
+                                                                     ]
+                                                        },
+                        "Parse AI JSON":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Accepted?",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "Accepted?":  {
+                                          "main":  [
+                                                       [
+                                                           {
+                                                               "node":  "Build Audit SQL",
+                                                               "type":  "main",
+                                                               "index":  0
+                                                           }
+                                                       ],
+                                                       [
+                                                           {
+                                                               "node":  "Mark Rejected",
+                                                               "type":  "main",
+                                                               "index":  0
+                                                           }
+                                                       ]
+                                                   ]
+                                      },
+                        "Build Audit SQL":  {
+                                                "main":  [
+                                                             [
+                                                                 {
+                                                                     "node":  "Store Audit",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ]
+                                                         ]
+                                            },
+                        "Store Audit":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Build Outreach SQL",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "Build Outreach SQL":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Store Outreach Draft",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Store Outreach Draft":  {
+                                                     "main":  [
+                                                                  [
+                                                                      {
+                                                                          "node":  "Build Pitch Page",
+                                                                          "type":  "main",
+                                                                          "index":  0
+                                                                      }
+                                                                  ]
+                                                              ]
+                                                 },
+                        "Build Pitch Page":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Store Pitch Page",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Store Pitch Page":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Mark Draft Ready",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1"
+                 },
+    "staticData":  null,
+    "pinData":  {
+
+                },
+    "versionId":  "autovalue-v1"
+}
