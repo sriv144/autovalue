@@ -4,6 +4,7 @@ import pg from "pg";
 
 const { Pool } = pg;
 const outDir = path.resolve("dist");
+const publicBaseUrl = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 
 const pool = new Pool({
   host: process.env.POSTGRES_HOST || "postgres",
@@ -61,7 +62,13 @@ const { rows } = await pool.query(`
 `);
 
 for (const row of rows) {
-  await fs.writeFile(path.join(outDir, "p", `${row.slug}.html`), row.html, "utf8");
+  const publicPageUrl = publicBaseUrl ? `${publicBaseUrl}/p/${row.slug}.html` : "";
+  const html = publicPageUrl
+    ? row.html
+        .replaceAll(`http://127.0.0.1:8080/p/${row.slug}`, publicPageUrl)
+        .replaceAll(`http://localhost:8080/p/${row.slug}`, publicPageUrl)
+    : row.html;
+  await fs.writeFile(path.join(outDir, "p", `${row.slug}.html`), html, "utf8");
 }
 
 const items = rows.map((row) => `
