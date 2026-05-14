@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hapii Dental Austin business case study</title>
+  <style>
+    :root { --ink:#111714; --muted:#5c665f; --line:#dfe6df; --paper:#fbfcfa; --soft:#f3f7f2; --green:#0f6d52; --gold:#a96b11; --charcoal:#13231c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Arial, sans-serif; color:var(--ink); background:var(--paper); }
+    .wrap { width:min(1120px, calc(100% - 32px)); margin:0 auto; }
+    header { border-bottom:1px solid var(--line); background:rgba(251,252,250,.94); position:sticky; top:0; backdrop-filter:blur(12px); z-index:2; }
+    nav { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .brand { font-weight:780; letter-spacing:0; }
+    .pill { border:1px solid var(--line); border-radius:999px; padding:8px 12px; color:var(--muted); font-size:14px; }
+    main { padding:46px 0 72px; }
+    .eyebrow { color:var(--gold); font-weight:760; text-transform:uppercase; font-size:13px; letter-spacing:.08em; margin-bottom:14px; }
+    h1 { font-size:clamp(38px, 6vw, 76px); line-height:.96; margin:0 0 22px; letter-spacing:0; max-width:980px; }
+    h2 { font-size:30px; line-height:1.08; margin:0 0 18px; letter-spacing:0; }
+    h3 { font-size:18px; margin:0 0 10px; letter-spacing:0; }
+    p { color:var(--muted); line-height:1.65; }
+    .lead { font-size:20px; color:#334038; max-width:790px; margin:0 0 28px; }
+    .grid { display:grid; grid-template-columns:1.05fr .95fr; gap:28px; align-items:start; }
+    .band { padding:30px 0; border-top:1px solid var(--line); }
+    .panel, .rec { background:white; border:1px solid var(--line); border-radius:8px; padding:24px; }
+    .snapshot { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:22px; }
+    .stat { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:16px; }
+    .stat span { display:block; color:var(--muted); font-size:13px; }
+    .stat strong { display:block; font-size:26px; margin-top:4px; color:var(--green); }
+    .narrative { background:var(--charcoal); color:white; border-radius:8px; padding:30px; }
+    .narrative p { color:#d8e4dc; }
+    .list { list-style:none; margin:0; padding:0; }
+    .list li { padding:14px 0; border-bottom:1px solid var(--line); }
+    .list li:last-child { border-bottom:0; }
+    .formula { margin-top:14px; padding:14px; border-radius:8px; background:#f7faf7; color:#26322a; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:13px; line-height:1.5; }
+    .rec-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
+    .big-number { font-size:44px; line-height:1; color:var(--green); font-weight:820; margin:10px 0; }
+    .email { white-space:pre-wrap; background:#f7faf7; border:1px solid var(--line); border-radius:8px; padding:18px; color:#243126; }
+    footer { padding:28px 0 44px; color:var(--muted); border-top:1px solid var(--line); }
+    @media (max-width: 920px) { .grid,.rec-grid,.snapshot { grid-template-columns:1fr; } main { padding-top:32px; } }
+  </style>
+</head>
+<body>
+  <header><nav class="wrap"><div class="brand">Autovalue Case Study</div><div class="pill">Prepared for Hapii Dental Austin</div></nav></header>
+  <main>
+    <section class="wrap">
+      <div class="eyebrow">Business case study</div>
+      <h1>How Hapii Dental Austin can convert local trust into a smoother patient-growth engine.</h1>
+      <p class="lead">This is not an AI feature pitch. It is an operating case: where demand enters the business, where friction likely appears, and which systems can turn the same demand into more booked visits with less front-desk drag.</p>
+      <div class="snapshot">
+        <div class="stat"><span>Local proof</span><strong>4.90 stars</strong></div>
+        <div class="stat"><span>Review base</span><strong>607</strong></div>
+        <div class="stat"><span>Modeled impact</span><strong>$3,263/mo</strong></div>
+      </div>
+    </section>
+    <section class="band"><div class="wrap grid">
+      <div class="panel">
+        <h2>The business in one page</h2>
+        <p><strong>Hapii Dental Austin</strong> is a Dentist in Austin, Texas. Its public profile suggests the business already has trust: 607 reviews and a 4.90 rating.</p>
+        <p>The next growth constraint is probably not awareness alone. For a service business, the constraint is usually operational conversion: how fast an inquiry becomes a scheduled visit, how cleanly intake is completed, and how reliably happy patients become reviews and referrals.</p>
+      </div>
+      <div class="narrative">
+        <h2>The core thesis</h2>
+        <p>When a dental practice has strong local proof, every missed call, slow form reply, incomplete intake form, and forgotten follow-up is not an admin inconvenience. It is revenue leakage from demand the business already earned.</p>
+      </div>
+    </div></section>
+    <section class="band"><div class="wrap">
+      <h2>Recommended operating moves</h2>
+      <div class="rec-grid">
+    <article class="rec">
+      <h3>1. Missed-call and form-response rescue</h3>
+      <p>Every new patient inquiry should receive an instant SMS/email acknowledgement, a booking link, and a fallback handoff to the front desk.</p>
+      <div class="formula">80 inquiries/mo x 15% leakage x 35% recovered x 65% booking x $750 = $2,047/mo</div>
+    </article>
+    <article class="rec">
+      <h3>2. Patient intake and insurance pre-check workflow</h3>
+      <p>Move repetitive intake, insurance, consent, and reminder steps before the visit so staff spend less time chasing incomplete details.</p>
+      <div class="formula">22 interactions/day x 4 min saved x 22 days / 60 x $28/hr = $903/mo</div>
+    </article>
+    <article class="rec">
+      <h3>3. Review and referral flywheel</h3>
+      <p>Trigger review requests after successful visits, route unhappy patients privately, and turn strong reviews into localized landing-page proof.</p>
+      <div class="formula">32 review-influenced inquiries/mo x 2% lift x 65% booking x $750 = $312/mo</div>
+    </article></div>
+    </div></section>
+    <section class="band"><div class="wrap grid">
+      <div class="panel">
+        <h2>What to build first</h2>
+        <ul class="list">
+    <li>
+      <strong>AI-powered chatbot for 24/7 appointment booking and emergency inquiry handling</strong>
+      
+    </li>
+    <li>
+      <strong>SMS/email automation for appointment reminders and promotional offers</strong>
+      
+    </li>
+    <li>
+      <strong>Personalized email sequences for new patient onboarding and post-care follow-ups</strong>
+      
+    </li>
+    <li>
+      <strong>Social media scheduling tool for consistent promotion of services and limited-time offers</strong>
+      
+    </li>
+    <li>
+      <strong>Customer relationship management (CRM) integration for tracking patient interactions and preferences</strong>
+      
+    </li></ul>
+      </div>
+      <div class="panel">
+        <h2>Signals behind the recommendation</h2>
+        <ul class="list"><li>Website features &#039;BOOK ONLINE&#039; buttons and a limited-time $49 emergency exam offer</li><li>Lists multilingual support (English, Spanish, Vietnamese)</li><li>Offers diverse services requiring coordinated scheduling (cosmetic dentistry, orthodontics, emergency care)</li><li>Explicit mention of &#039;latest dental technology&#039; indicating openness to digital solutions</li><li>High review count (607) suggesting need for efficient patient communication systems</li></ul>
+      </div>
+    </div></section>
+    <section class="band"><div class="wrap grid">
+      <div class="panel">
+        <h2>Conservative impact model</h2>
+        <p>The model below uses transparent assumptions. Replace them with the practice's real numbers during discovery.</p>
+        <div class="big-number">$3,263/mo</div>
+        <p>Estimated monthly impact, or about <strong>$39,156/yr</strong>, from recovered leads, reduced admin time, and a small conversion lift from review/referral operations.</p>
+      </div>
+      <div class="panel">
+        <h2>Assumptions</h2>
+        <ul class="list">
+          <li>80 monthly patient inquiries</li>
+          <li>$750 first-year value per new patient</li>
+          <li>15% of inquiries are vulnerable to slow response leakage</li>
+          <li>$28/hour loaded front-desk cost</li>
+        </ul>
+      </div>
+    </div></section>
+    <section class="band"><div class="wrap"><div class="panel"><h2>Draft outreach angle</h2><div class="email">Subject: Streamline Scheduling &amp; Boost Emergency Dental Conversions for Hapii Dental Austin
+
+Dear Hapii Dental Team,
+
+As a top-rated Austin dental practice offering emergency care, cosmetic services, and multilingual support, I noticed your $49 emergency exam promotion and robust online booking system. To enhance patient acquisition and operational efficiency, I recommend implementing automated solutions for:
+
+1. **24/7 Appointment Booking**: AI chatbots to capture emergency inquiries outside business hours
+2. **Promotional Campaigns**: Automated SMS/email reminders for limited-time offers
+3. **Post-Visit Engagement**: Personalized follow-up sequences to improve review generation and retention
+
+Your high review count and diverse service offerings suggest strong growth potential through automation. Would you like to discuss a tailored strategy to reduce administrative workload while increasing emergency service conversions?
+
+Best regards,
+[Your Name]
+AI Automation Consultant</div></div></div></section>
+  </main>
+  <footer><div class="wrap">Generated by Autovalue. Treat the math as a discovery model, not a final guarantee. Page URL: https://sriv144.github.io/autovalue/p/hapii-dental-austin-32e83b4b.html</div></footer>
+</body>
+</html>
